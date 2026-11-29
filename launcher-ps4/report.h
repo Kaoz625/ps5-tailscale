@@ -18,3 +18,6 @@ void report_fail(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 /* Points stderr at the launcher log, so that whatever the Go runtime prints
  * if it dies before the daemon has opened its own log ends up there. */
 void report_capture_stderr(void);
+
+/* Shows a message on the console screen (and writes it to the log). */
+void report_notify(const char *fmt, ...) __attribute__((format(printf, 1, 2)));

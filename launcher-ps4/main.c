@@ -18,6 +18,8 @@
 #include <sys/stat.h>
 #include <sys/sysctl.h>
 
+#include <ps4/kernel.h>
+
 #include "fnv.h"
 #include "goload.h"
 #include "report.h"
@@ -239,6 +241,45 @@ read_go_image(size_t *size_out) {
   return buf;
 }
 
+/* The firmware is not known in advance, so it is written to the log every
+ * start and shown on screen once (again if it changes): the SDK's version
+ * word, kern.osreldate and kern.version's first line. */
+#define FW_SEEN_FILE "/data/tailscale/firmware-seen"
+
+static void
+report_firmware(void) {
+  unsigned int fw = kernel_get_fw_version();
+  int mib[2] = {CTL_KERN, KERN_OSRELDATE};
+  int osreldate = 0;
+  size_t len = sizeof(osreldate);
+  char kver[160] = "";
+  size_t klen = sizeof(kver) - 1;
+  int kmib[2] = {CTL_KERN, KERN_VERSION};
+  char line[256], seen[256] = {0};
+  int fd;
+
+  sysctl(mib, 2, &osreldate, &len, 0, 0);
+  if (sysctl(kmib, 2, kver, &klen, 0, 0)) {
+    kver[0] = 0;
+  }
+  kver[strcspn(kver, "\n")] = 0;
+  snprintf(line, sizeof(line), "firmware %x.%02x (sdk word %#010x), kern.osreldate %d, kernel \"%s\"", fw >> 24,
+           (fw >> 16) & 0xff, fw, osreldate, kver);
+  report_log("launcher: %s", line);
+
+  if ((fd = open(FW_SEEN_FILE, O_RDONLY)) >= 0) {
+    read(fd, seen, sizeof(seen) - 1);
+    close(fd);
+  }
+  if (strcmp(seen, line)) {
+    report_notify("Tailscale for PS4 " TS_VERSION "\n%s", line);
+    if ((fd = open(FW_SEEN_FILE, O_WRONLY | O_CREAT | O_TRUNC, 0644)) >= 0) {
+      write(fd, line, strlen(line));
+      close(fd);
+    }
+  }
+}
+
 int
 main(int argc, char **argv) {
   unsigned long mctx_off;
@@ -249,6 +290,7 @@ main(int argc, char **argv) {
   (void)argc;
   report_begin();
   report_log("launcher: PS4 stage 2, version " TS_VERSION ", uid %d", (int)getuid());
+  report_firmware();
 
   if (leave_realtime_class()) {
     report_fail("launcher: could not lower the scheduling priority; not starting, "

@@ -18,6 +18,7 @@ VERSION="${1:?version}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 TC="${TC:-$ROOT/../toolchain}"
 SDK="$TC/ps4-payload-sdk"
+export PS4_PAYLOAD_SDK="$SDK"  # orbis-ld reads it (its own script sets only PS5_PAYLOAD_SDK)
 GOROOT_PS4="$TC/goroot-ps4"
 GO_TGZ="$TC/go1.27.1.linux-amd64.tar.gz"
 SDK_ZIP="$TC/ps4-payload-sdk-v0.9.zip"

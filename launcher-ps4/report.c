@@ -105,3 +105,16 @@ report_capture_stderr(void) {
   dup2(fd, 2);
   close(fd);
 }
+
+void
+report_notify(const char *fmt, ...) {
+  static notify_request_t req;
+  va_list ap;
+
+  memset(&req, 0, sizeof(req));
+  va_start(ap, fmt);
+  vsnprintf(req.message, sizeof(req.message), fmt, ap);
+  va_end(ap);
+  log_line(req.message);
+  sceKernelSendNotificationRequest(0, &req, sizeof(req), 0);
+}
