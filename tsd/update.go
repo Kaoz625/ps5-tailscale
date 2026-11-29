@@ -100,6 +100,10 @@ func (e *httpStatusError) Error() string { return "unexpected response: " + e.st
 // watchForUpdates checks shortly after start and then twice a day, for as
 // long as the setting is on.
 func (d *daemon) watchForUpdates(ctx context.Context) {
+	if onPS4() {
+		// The releases are PS5 payloads; the PS4 build is updated by hand.
+		return
+	}
 	timer := time.NewTimer(time.Minute)
 	defer timer.Stop()
 	for {

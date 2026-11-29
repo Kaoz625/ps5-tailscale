@@ -1,0 +1,6 @@
+Vendored from https://github.com/ps4-payload-dev/elfldr tag v0.7
+(commit b3ee49746cb9f3464e8dc75ec6387e8408558b8a), GPL-3.0-or-later, John Törnblom.
+Files: elfldr.c elfldr.h pt.c pt.h log.h (unchanged).
+Also from that tag: ../bin/bin_x86_64.x (unchanged) and ../bin/bootstrap-bin.c
+(embeds the payload with .incbin instead of an xxd array; otherwise unchanged).
+stage1.c's main() follows that tag's bootstrap-elf.c.

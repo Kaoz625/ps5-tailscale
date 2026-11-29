@@ -68,13 +68,19 @@ type config struct {
 }
 
 func defaultConfig() config {
-	return config{
+	c := config{
 		Hostname:     "ps5",
 		WebAddr:      ":8090",
 		ReceiveDir:   defaultReceiveDir,
-		UDPPorts:     slices.Clone(remotePlayUDPPorts),
+		UDPPorts:     slices.Clone(defaultUDPPorts()),
 		CheckUpdates: true,
 	}
+	if onPS4() {
+		// There are no PS4 releases to check for or install.
+		c.Hostname = "ps4"
+		c.CheckUpdates = false
+	}
+	return c
 }
 
 // loadConfig reads the config file, writing one with the defaults if it does

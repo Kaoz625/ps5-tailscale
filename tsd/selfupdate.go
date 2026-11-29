@@ -56,6 +56,10 @@ func (d *daemon) setUpdate(p updateProgress) {
 
 // canInstall reports whether rel can be installed from the status page.
 func canInstall(rel releaseInfo) bool {
+	if onPS4() {
+		// Releases are PS5 payloads, and the PS4 has no loader on 9021.
+		return false
+	}
 	_, _, _, ok := releaseAssets(rel)
 	return ok && newerVersion(version, rel.Version)
 }
