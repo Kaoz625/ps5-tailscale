@@ -29,9 +29,31 @@ static void logline(const char *msg) {
 
 static void say(const char *msg) { notify(msg); logline(msg); }
 
+
+static int port_up(int port) {
+    int s = socket(AF_INET, SOCK_STREAM, 0); if (s < 0) return 0;
+    struct sockaddr_in a; memset(&a, 0, sizeof a);
+    a.sin_family = AF_INET; a.sin_port = htons(port); a.sin_addr.s_addr = htonl(0x7f000001);
+    int ok = connect(s, (struct sockaddr *)&a, sizeof a) == 0; close(s); return ok;
+}
+
+// Show the last `want` lines of a log file as notifications (photographable on the TV).
+static void show_tail(const char *path, const char *tag, int want) {
+    FILE *f = fopen(path, "rb");
+    char msg[1024];
+    if (!f) { snprintf(msg, sizeof msg, "%s: no file %s", tag, path); say(msg); sleep(3); return; }
+    static char buf[16384];
+    fseek(f, 0, SEEK_END); long n = ftell(f); long from = n > (long)sizeof(buf) - 1 ? n - (long)sizeof(buf) + 1 : 0;
+    fseek(f, from, SEEK_SET); size_t r = fread(buf, 1, sizeof(buf) - 1, f); buf[r] = 0; fclose(f);
+    char *lines[64]; int cnt = 0;
+    for (char *p = strtok(buf, "\n"); p; p = strtok(NULL, "\n")) { if (cnt == 64) { memmove(lines, lines + 1, 63 * sizeof(char *)); cnt = 63; } lines[cnt++] = p; }
+    int start = cnt > want ? cnt - want : 0;
+    for (int i = start; i < cnt; i++) { snprintf(msg, sizeof msg, "%s %d/%d: %.200s", tag, i - start + 1, cnt - start, lines[i]); say(msg); sleep(4); }
+}
+
 int main(void) {
     char buf[256];
-    logline("app start v1.01");
+    logline("app start v1.02");
     FILE *f = fopen(PAYLOAD, "rb");
     if (!f) { say("Tailscale: payload missing in app"); sleep(4); quit(); return 1; }
     fseek(f, 0, SEEK_END); long n = ftell(f); fseek(f, 0, SEEK_SET);
@@ -59,9 +81,22 @@ int main(void) {
     close(s);
     free(data);
     if (sent != n) { snprintf(buf, sizeof buf, "Tailscale: send stopped at %ld of %ld bytes", sent, n); say(buf); sleep(6); quit(); return 1; }
-    snprintf(buf, sizeof buf, "Tailscale: started (%ld bytes sent to GoldHEN). Open http://<PS4 IP>:8090 to log in", n);
+    snprintf(buf, sizeof buf, "Tailscale: sent %ld bytes to GoldHEN. Checking it stays up (20 s)...", n);
     say(buf);
-    sleep(5);
+    int up = 0;
+    for (int i = 0; i < 20 && !up; i++) { sleep(1); up = port_up(8090); }
+    if (up) { sleep(8); up = port_up(8090); }
+    if (up) {
+        say("Tailscale: RUNNING. On your phone open http://192.168.1.165:8090 and tap the login link");
+        sleep(6);
+    } else {
+        say("Tailscale: NOT running. Showing its log - take photos");
+        sleep(4);
+        show_tail("/data/tailscale/launcher.log", "launcher", 6);
+        show_tail("/data/tailscale/tailscale.log", "daemon", 4);
+        say("Tailscale: end of log. Send the photos to Claude");
+        sleep(6);
+    }
     quit();
     return 0;
 }
