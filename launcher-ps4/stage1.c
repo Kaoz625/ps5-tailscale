@@ -177,9 +177,17 @@ struct goldhen_jailbreak_backup {
 
 static long
 goldhen_cmd(long cmd, void *data) {
+  /* 500 is renameat in the FreeBSD 9 table; GoldHEN takes the slot over.
+   * The unused argument registers are zeroed, so that on a kernel without
+   * GoldHEN the version probe is a renameat with null paths (EFAULT) and
+   * the jailbreak command is never reached. */
   long n = GOLDHEN_SYSCALL;
+  register long r10 __asm__("r10") = 0;
   unsigned char failed;
-  __asm__ volatile("syscall; setc %1" : "+a"(n), "=q"(failed) : "D"(cmd), "S"(data) : "rcx", "r11", "rdx", "memory");
+  __asm__ volatile("syscall; setc %1"
+                   : "+a"(n), "=q"(failed), "+r"(r10)
+                   : "D"(cmd), "S"(data), "d"(0L)
+                   : "rcx", "r11", "r8", "r9", "memory");
   return failed ? -n : n;
 }
 
