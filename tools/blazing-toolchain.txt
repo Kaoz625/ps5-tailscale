@@ -14,3 +14,14 @@ Go modules (pinned by tsd/go.sum) mirrored as toolchain/gomodcache-0.7.1-blz1.tg
   sha256 096cc6d9a8e8c066425383d752071f4e0a32ae028c62bfbdf9e9e650e4479e3d (GOMODCACHE/cache/download;
   offline build: untar into $GOMODCACHE/cache and set GOFLAGS=-mod=mod GOPROXY=off)
 Build: tools/build-payload-linux.sh 0.7.1-blz1   -> out/tailscale.elf
+
+PS4 build (branch ps4, version 0.7.1-blz1-ps4), Dell WSL /root/ps4-tailscale-build:
+  go1.27.1.linux-amd64.tar.gz      same file and sha256 as above
+    + patches/go1.27.1-ps4.patch (= the PS5 patch, except the fixed 48-byte ucontext pad is
+      replaced by an offset the launcher measures and passes in auxv tag 0x50533401)
+  ps4-payload-sdk v0.9 zip         sha256 3190e88255a72161e5ce2f22a8ae8f638a2c5a9d1ff1e0209ed692d36b4d9ec5
+                                   (github.com/ps4-payload-dev/sdk tag v0.9; ships its own clang/ld.lld)
+  vendored: ps4-payload-dev/elfldr tag v0.7 (commit b3ee49746cb9f3464e8dc75ec6387e8408558b8a),
+            see launcher-ps4/elfldr/VENDORED.txt
+Build: TC=<toolchain dir> GOPROXY=off GOFLAGS=-mod=mod tools/build-payload-ps4-linux.sh 0.7.1-blz1-ps4
+       -> out/ps4/tailscale-ps4.elf (+ -lite.elf, .bin). The PS5 outputs in out/ are not touched.
