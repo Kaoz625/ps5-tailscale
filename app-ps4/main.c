@@ -9,6 +9,8 @@
 #include <arpa/inet.h>
 #include <orbis/libkernel.h>
 
+int sceSystemServiceLoadExec(const char *path, const char *args[]);
+static void quit(void) { sceSystemServiceLoadExec("exit", NULL); for (;;) sleep(60); }
 #define PAYLOAD "/app0/assets/misc/tailscale-ps4.elf"
 
 static void notify(const char *msg) {
@@ -29,13 +31,15 @@ static void say(const char *msg) { notify(msg); logline(msg); }
 
 int main(void) {
     char buf[256];
+    logline("app start v1.01");
     FILE *f = fopen(PAYLOAD, "rb");
-    if (!f) { say("Tailscale: payload missing in app"); sleep(4); return 1; }
+    if (!f) { say("Tailscale: payload missing in app"); sleep(4); quit(); return 1; }
     fseek(f, 0, SEEK_END); long n = ftell(f); fseek(f, 0, SEEK_SET);
     char *data = malloc(n);
-    if (!data || fread(data, 1, n, f) != (size_t)n) { fclose(f); say("Tailscale: could not read payload"); sleep(4); return 1; }
+    if (!data || fread(data, 1, n, f) != (size_t)n) { fclose(f); say("Tailscale: could not read payload"); sleep(4); quit(); return 1; }
     fclose(f);
 
+    logline("payload read");
     int s = -1, ok = 0;
     for (int attempt = 0; attempt < 5 && !ok; attempt++) {
         s = socket(AF_INET, SOCK_STREAM, 0);
@@ -44,7 +48,7 @@ int main(void) {
         if (s >= 0 && connect(s, (struct sockaddr *)&a, sizeof a) == 0) ok = 1;
         else { if (s >= 0) close(s); sleep(1); }
     }
-    if (!ok) { say("Tailscale: GoldHEN payload loader (port 9090) is off. Turn it on in GoldHEN Settings > Server Settings"); sleep(6); return 1; }
+    if (!ok) { say("Tailscale: GoldHEN payload loader (port 9090) is off. Turn it on in GoldHEN Settings > Server Settings"); sleep(6); quit(); return 1; }
 
     long sent = 0;
     while (sent < n) {
@@ -54,9 +58,10 @@ int main(void) {
     }
     close(s);
     free(data);
-    if (sent != n) { snprintf(buf, sizeof buf, "Tailscale: send stopped at %ld of %ld bytes", sent, n); say(buf); sleep(6); return 1; }
+    if (sent != n) { snprintf(buf, sizeof buf, "Tailscale: send stopped at %ld of %ld bytes", sent, n); say(buf); sleep(6); quit(); return 1; }
     snprintf(buf, sizeof buf, "Tailscale: started (%ld bytes sent to GoldHEN). Open http://<PS4 IP>:8090 to log in", n);
     say(buf);
     sleep(5);
+    quit();
     return 0;
 }

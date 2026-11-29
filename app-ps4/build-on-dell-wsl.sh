@@ -15,7 +15,7 @@ for i in range(3):
     x=off+j*gap; y=off+i*gap; d.ellipse([x-r,y-r,x+r,y+r],fill=c)
 im.save("sce_sys/icon0.png")
 PY
-sed -e 's/^TITLE .*/TITLE       := Tailscale/' -e 's/^TITLE_ID .*/TITLE_ID    := BLZT00001/' \
+sed -e 's/^TITLE .*/TITLE       := Tailscale/' -e 's/^VERSION .*/VERSION     := 1.01/' -e 's/^LIBS .*/LIBS        := -lc -lkernel -lc++ -lSceSystemService/' -e 's/^TITLE_ID .*/TITLE_ID    := BLZT00001/' \
     -e 's/^CONTENT_ID .*/CONTENT_ID  := IV0000-BLZT00001_00-TAILSCALEPS40000/' \
     -e 's/^ASSETS .*/ASSETS      := assets\/misc\/tailscale-ps4.elf/' \
     $T/samples/hello_world/Makefile > Makefile
