@@ -4,9 +4,13 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include <time.h>
 #include <sys/socket.h>
 #include <netinet/in.h>
 #include <arpa/inet.h>
+#include <fcntl.h>
+#include <sys/select.h>
+#include <errno.h>
 #include <orbis/libkernel.h>
 
 int sceSystemServiceLoadExec(const char *path, const char *args[]);
@@ -51,9 +55,29 @@ static void show_tail(const char *path, const char *tag, int want) {
     for (int i = start; i < cnt; i++) { snprintf(msg, sizeof msg, "%s %d/%d: %.200s", tag, i - start + 1, cnt - start, lines[i]); say(msg); sleep(4); }
 }
 
+static int tcp_local(int port) {
+    int s = socket(AF_INET, SOCK_STREAM, 0); if (s < 0) return -1;
+    struct sockaddr_in a; memset(&a, 0, sizeof a);
+    a.sin_family = AF_INET; a.sin_port = htons(port); a.sin_addr.s_addr = htonl(0x7f000001);
+    if (connect(s, (struct sockaddr *)&a, sizeof a) != 0) { close(s); return -1; }
+    return s;
+}
+// Copy whatever GoldHEN's klog server sends to /data/tailscale-klog.txt for `secs` seconds.
+static long klog_capture(int k, FILE *out, int secs) {
+    long total = 0; char b[4096];
+    time_t end = time(NULL) + secs;
+    while (k >= 0 && time(NULL) < end) {
+        fd_set r; FD_ZERO(&r); FD_SET(k, &r);
+        struct timeval tv = {1, 0};
+        int n = select(k + 1, &r, NULL, NULL, &tv);
+        if (n > 0) { ssize_t g = recv(k, b, sizeof b, 0); if (g <= 0) break; fwrite(b, 1, g, out); fflush(out); total += g; }
+    }
+    return total;
+}
+
 int main(void) {
     char buf[256];
-    logline("app start v1.02");
+    logline("app start v1.03");
     FILE *f = fopen(PAYLOAD, "rb");
     if (!f) { say("Tailscale: payload missing in app"); sleep(4); quit(); return 1; }
     fseek(f, 0, SEEK_END); long n = ftell(f); fseek(f, 0, SEEK_SET);
@@ -62,6 +86,11 @@ int main(void) {
     fclose(f);
 
     logline("payload read");
+    int klog = tcp_local(3232);
+    FILE *kout = fopen("/data/tailscale-klog.txt", "w");
+    if (kout) fprintf(kout, "== klog capture, app v1.03, klog server %s ==\n", klog >= 0 ? "connected" : "NOT reachable (turn on KLog Server in GoldHEN)");
+    say(klog >= 0 ? "Tailscale: recording GoldHEN KLog" : "Tailscale: KLog Server is off - turn it on in GoldHEN Server Settings for a full log");
+    if (kout && klog >= 0) klog_capture(klog, kout, 2);
     int s = -1, ok = 0;
     for (int attempt = 0; attempt < 5 && !ok; attempt++) {
         s = socket(AF_INET, SOCK_STREAM, 0);
@@ -84,7 +113,10 @@ int main(void) {
     snprintf(buf, sizeof buf, "Tailscale: sent %ld bytes to GoldHEN. Checking it stays up (20 s)...", n);
     say(buf);
     int up = 0;
-    for (int i = 0; i < 20 && !up; i++) { sleep(1); up = port_up(8090); }
+    for (int i = 0; i < 20 && !up; i++) { if (kout && klog >= 0) klog_capture(klog, kout, 1); else sleep(1); up = port_up(8090); }
+    if (kout && klog >= 0) klog_capture(klog, kout, 5);
+    if (kout) { fprintf(kout, "== end ==\n"); fclose(kout); kout = NULL; }
+    if (klog >= 0) close(klog);
     if (up) { sleep(8); up = port_up(8090); }
     if (up) {
         say("Tailscale: RUNNING. On your phone open http://192.168.1.165:8090 and tap the login link");
@@ -94,7 +126,7 @@ int main(void) {
         sleep(4);
         show_tail("/data/tailscale/launcher.log", "launcher", 6);
         show_tail("/data/tailscale/tailscale.log", "daemon", 4);
-        say("Tailscale: end of log. Send the photos to Claude");
+        say("Tailscale: end. Open /data/tailscale-klog.txt in PS4-Xplorer and photograph it for Claude");
         sleep(6);
     }
     quit();
